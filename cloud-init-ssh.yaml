@@ -1,5 +1,12 @@
 #cloud-config
 package_update: true
+package_upgrade: true
+
+# Belt and braces: disables password authentication system-wide. Without this,
+# cloud-init may write PasswordAuthentication into its own
+# /etc/ssh/sshd_config.d/50-cloud-init.conf; sshd uses first-match-wins, so a
+# drop-in numbered 99- could otherwise be overridden.
+ssh_pwauth: false
 
 write_files:
   - path: /etc/ssh/sshd_config.d/99-custom.conf
@@ -18,8 +25,7 @@ write_files:
     append: true
 
 runcmd:
-  - echo "Updating system..."
-  - apt-get update -y
-  - apt-get upgrade -y
   - echo "Restarting sshd after config change..."
-  - systemctl restart sshd
+  # 'ssh' is the canonical Ubuntu unit name; 'sshd' works as an alias only
+  # since Ubuntu 26.04
+  - systemctl restart ssh

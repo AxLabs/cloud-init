@@ -1,10 +1,16 @@
 #cloud-config
 runcmd:
   - |
-    fallocate -l 2G /swapfile
-    chmod 600 /swapfile
-    mkswap /swapfile
-    swapon /swapfile
-    echo '/swapfile none swap sw 0 0' | tee -a /etc/fstab
-    sysctl vm.swappiness=40
-    echo 'vm.swappiness=40' | tee -a /etc/sysctl.conf
+    set -e
+    # Idempotent: safe when re-created from a snapshot that already has a swapfile
+    if [ ! -f /swapfile ]; then
+      # fallocate is instant on ext4 (Hetzner default); fall back to dd where a
+      # holey file would break mkswap (btrfs/zfs)
+      fallocate -l 2G /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none
+      chmod 600 /swapfile
+      mkswap /swapfile
+    fi
+    swapon /swapfile 2>/dev/null || true
+    grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+    sysctl -w vm.swappiness=40
+    echo 'vm.swappiness=40' > /etc/sysctl.d/99-swap.conf
